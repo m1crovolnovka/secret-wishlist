@@ -133,6 +133,7 @@ export function RoomLobby() {
     unclaimGift,
     patchForm,
     attachPersonalWishlist,
+    wishlist,
     actionError,
     saveError,
   } = useStore()
@@ -225,7 +226,7 @@ export function RoomLobby() {
   }, [room?.id, form?.id])
 
   useEffect(() => {
-    if (!room?.numericId || !room.canEdit) return undefined
+    if (!room?.numericId || !form?.canEdit) return undefined
     const timer = setTimeout(async () => {
       const patch = {}
       if (wbPickup !== (form?.wbPickup || '')) patch.wbPickup = wbPickup
@@ -248,7 +249,7 @@ export function RoomLobby() {
     displayName,
     noteDraft,
     room?.numericId,
-    room?.canEdit,
+    form?.canEdit,
     form?.wbPickup,
     form?.telegramLink,
     form?.displayName,
@@ -278,7 +279,8 @@ export function RoomLobby() {
   const hosting = isGlobalAdmin && room.presence === 'out'
   const gifts = seat?.gifts || []
   const canLeave = !isRevealed && room.myRole !== 'OWNER' && room.phase === 'REGISTRATION'
-  const canEditWish = Boolean(room.canEdit) && !hosting
+  const canEditWish = Boolean(wishlist?.canEdit ?? room.canEdit) && !hosting
+  const canEditForm = Boolean(form?.canEdit)
 
   if (isRevealed && assignment) {
     const openMode = assignment.secrecyMode === 'OPEN'
@@ -514,12 +516,12 @@ export function RoomLobby() {
                 <input
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  disabled={!room.canEdit}
+                  disabled={!canEditForm}
                   placeholder="как тебя увидят участники"
                   maxLength={80}
                 />
               </label>
-              {room.canEdit && (
+              {canEditWish && (
                 <div className="copy-wish personal-pick">
                   <div className="label">
                     <Squiggle />
@@ -584,7 +586,7 @@ export function RoomLobby() {
                       rows={2}
                       value={noteDraft}
                       onChange={(e) => setNoteDraft(e.target.value)}
-                      disabled={!room.canEdit}
+                      disabled={!canEditForm}
                       placeholder="размер, адрес, пожелания…"
                     />
                   </label>
@@ -597,7 +599,7 @@ export function RoomLobby() {
                     <input
                       value={wbPickup}
                       onChange={(e) => setWbPickup(e.target.value)}
-                      disabled={!room.canEdit}
+                      disabled={!canEditForm}
                       placeholder="город, ПВЗ…"
                     />
                   </label>
@@ -606,7 +608,7 @@ export function RoomLobby() {
                     <input
                       value={contactLink}
                       onChange={(e) => setContactLink(e.target.value)}
-                      disabled={!room.canEdit}
+                      disabled={!canEditForm}
                       placeholder="@username или t.me/…"
                     />
                   </label>
@@ -770,8 +772,6 @@ export function Colors() {
     isAdmin,
     participants,
     kickMember,
-    changeRequests,
-    decideChange,
     loadMemberWishlist,
     adminAddMemberGift,
     adminRemoveMemberGift,
@@ -989,34 +989,6 @@ export function Colors() {
               </button>
             </form>
           </div>
-        )}
-        <div className="label space">
-          <Squiggle />
-          <span>запросы на изменение</span>
-        </div>
-        {changeRequests.length === 0 ? (
-          <p className="note">Очередь пуста.</p>
-        ) : (
-          <ul className="change-queue">
-            {changeRequests.map((req) => (
-              <li key={req.id}>
-                <h3>{req.displayName}</h3>
-                <p className="note">{req.reason}</p>
-                <p className="demo-hint">{req.requestedChanges}</p>
-                <p className="demo-hint">{req.status}</p>
-                {req.status === 'PENDING' && (
-                  <div className="item-actions">
-                    <button className="text-btn" type="button" onClick={() => decideChange(req.id, true)}>
-                      принять
-                    </button>
-                    <button className="text-btn" type="button" onClick={() => decideChange(req.id, false)}>
-                      отклонить
-                    </button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
         )}
       </section>
     </>
@@ -2064,7 +2036,7 @@ export function Cabinet() {
 
 export function WishlistNotebook() {
   const { id } = useParams()
-  const { room } = useStore()
+  const { room, wishlist } = useStore()
   const go = useGo()
   const fileRef = useRef(null)
   const [detail, setDetail] = useState(null)
@@ -2319,7 +2291,7 @@ export function WishlistNotebook() {
         <button className="btn-secondary" type="button" onClick={openShare}>
           Поделиться списком
         </button>
-        {room?.numericId && room.canEdit && (
+        {room?.numericId && (wishlist?.canEdit ?? room.canEdit) && (
           <button
             className="btn-secondary"
             type="button"
