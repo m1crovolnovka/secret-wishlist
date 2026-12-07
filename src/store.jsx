@@ -68,7 +68,6 @@ export function StoreProvider({ children }) {
   const [wishlist, setWishlist] = useState({ items: [], canEdit: true })
   const [assignment, setAssignment] = useState(null)
   const [participants, setParticipants] = useState([])
-  const [changeRequests, setChangeRequests] = useState([])
   const [now, setNow] = useState(() => Date.now())
   const [fx, setFx] = useState(null)
   const [saveError, setSaveError] = useState(false)
@@ -165,10 +164,7 @@ export function StoreProvider({ children }) {
 
       const hasAdmin = summary?.hasAdminTab ?? detail?.room?.hasAdminTab
       if (hasAdmin) {
-        const [people, reqs] = await Promise.all([
-          api.adminParticipants(numericId).catch(() => ({ participants: [] })),
-          api.adminChangeRequests(numericId).catch(() => ({ items: [] })),
-        ])
+        const people = await api.adminParticipants(numericId).catch(() => ({ participants: [] }))
         const list = people.participants || []
         setParticipants(list)
         if (list.length > 0) {
@@ -180,11 +176,8 @@ export function StoreProvider({ children }) {
             ),
           )
         }
-        setChangeRequests(reqs.items || [])
       } else {
         setParticipants([])
-        const mine = await api.changeRequests(numericId).catch(() => ({ items: [] }))
-        setChangeRequests(mine.items || [])
       }
     } catch {
       setSaveError(true)
@@ -550,16 +543,6 @@ export function StoreProvider({ children }) {
     }
   }, [room, loadRooms])
 
-  const requestChange = useCallback(
-    async (payload) => {
-      if (!room?.numericId) return
-      await api.createChangeRequest(room.numericId, payload)
-      const mine = await api.changeRequests(room.numericId)
-      setChangeRequests(mine.items || [])
-    },
-    [room],
-  )
-
   const leaveRoom = useCallback(async () => {
     if (!room?.numericId) return
     setActionError('')
@@ -596,21 +579,6 @@ export function StoreProvider({ children }) {
       return result
     },
     [room],
-  )
-
-  const decideChange = useCallback(
-    async (requestId, approve, adminNote) => {
-      if (!room?.numericId) return
-      await api.decideChangeRequest(room.numericId, requestId, {
-        approve,
-        adminNote,
-        editWindowHours: 2,
-      })
-      const reqs = await api.adminChangeRequests(room.numericId)
-      setChangeRequests(reqs.items || [])
-      await refreshRoomExtras(room.numericId, room)
-    },
-    [room, refreshRoomExtras],
   )
 
   const kickMember = useCallback(
@@ -769,7 +737,6 @@ export function StoreProvider({ children }) {
       form,
       wishlist,
       participants,
-      changeRequests,
       transition,
       focusRoom,
       enter: () => {},
@@ -795,8 +762,6 @@ export function StoreProvider({ children }) {
       drawNow,
       undraw,
       reset: logout,
-      requestChange,
-      decideChange,
       kickMember,
       loadMemberWishlist,
       adminAddMemberGift,
@@ -823,7 +788,6 @@ export function StoreProvider({ children }) {
       form,
       wishlist,
       participants,
-      changeRequests,
       transition,
       focusRoom,
       logout,
@@ -844,8 +808,6 @@ export function StoreProvider({ children }) {
       joinPublicRoom,
       drawNow,
       undraw,
-      requestChange,
-      decideChange,
       kickMember,
       loadMemberWishlist,
       adminAddMemberGift,
